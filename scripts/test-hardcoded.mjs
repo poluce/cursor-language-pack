@@ -174,6 +174,64 @@ test('queue editing labels and screen recording status keep dispatch and protoco
   assert.equal(other.id, 'queue-item');
 });
 
+test('Cursor 3.32 settings copy translates display text and keeps product expressions', () => {
+  const dictionary = JSON.parse(fs.readFileSync(new URL('../src/i18n/zh-cn/hardcoded.json', import.meta.url), 'utf8'));
+  const source = [
+    'description:"Set the maximum width of Agent conversations"',
+    'aur="Status Chimes"',
+    'label:"Task Sent",playAriaLabel:"Play Task Sent chime",stopAriaLabel:"Stop Task Sent chime"',
+    'children:["Task Models"]',
+    'children:"Choose a model or use the cost- and availability-aware default"',
+    'var effort="Coordinator effort",levels=[{value:"low",label:"Low"},{value:"medium",label:"Medium"},{value:"high",label:"High"}]',
+    'children:"Manage Origin Settings"',
+    'var voice="Agent Voice"',
+    '{auto:"Auto-detect",systemDefault:"System Default"}',
+    'children:`${key?"\\\\u2318Enter":"Ctrl+Enter"} submits chat, Enter inserts a newline, and primary actions move to ${key?"\\\\u2325\\\\u2318Enter":"Ctrl+Alt+Enter"}`',
+    'children:["Allow agent to switch to modes like Plan or Debug without asking. When off,"," ",fi(xi)," asks first, but skips if unanswered within 15 seconds."]',
+    'description:`Open pull request links inside ${name} or the default browser`',
+    'var link=`Open pull request links inside ${fi(xi)} or in the default browser`',
+    'description:`${fi(xi)} periodically removes old worktrees to free disk space`',
+    'children:[fi(xi)," periodically removes old worktrees to free disk space. Tune how aggressively cleanup runs."]',
+    'D="Pull Requests",T=AE.Root,x="Pull Requests",M="pull-request-preferences"',
+    'const unrelated="Pull Requests"',
+    'return e==="externalBrowser"?"Default Browser":`Inside ${fi(xi)}`',
+    'label:`${name}-Managed Worktrees`',
+    'children:["No ",fi(xi),"-managed worktrees on this machine."]',
+    'children:["Maximum number of ",fi(xi),"-managed worktrees to retain across all workspaces. Older worktrees are removed first."]',
+    'description:`Maximum retained ${name}-managed worktrees`',
+    'description:`Maximum number of ${fi(xi)}-managed worktrees to keep across all workspaces. Older worktrees are removed first.`',
+    '{"aria-label":"Open Origin Settings",onClick:open,variant:"outline",children:["Open",icon]}',
+    'children:"Narrow",children:"Wide"',
+    'const heading=glass?"Window Colors":"Colors"',
+    'defaultLabel:"Colors"',
+    '{"aria-label":"Maximum worktree count"}',
+    'placeholder:"Pull Requests..."',
+    'title:ready?"Results":"Pull Requests"'
+  ].join(';');
+  const result = rewrite(source, dictionary);
+  assert.equal(result.text.includes('Set the maximum width of Agent conversations'), false);
+  assert.equal(result.text.includes(dictionary['Set the maximum width of Agent conversations']), true);
+  assert.equal(result.text.includes(dictionary['Status Chimes']), true);
+  assert.equal(result.text.includes(dictionary['Task Sent']), true);
+  assert.equal(result.text.includes(dictionary['Play Task Sent chime']), true);
+  assert.equal(result.text.includes(dictionary['Task Models']), true);
+  assert.equal(result.text.includes('label:"低"'), true);
+  assert.equal(result.text.includes('const unrelated="Pull Requests"'), true);
+  assert.equal(result.text.includes('D="拉取请求",T=AE.Root,x="拉取请求",M="pull-request-preferences"'), true);
+  assert.equal(result.text.includes('在 ${fi(xi)} 内'), true);
+  assert.equal(result.text.includes('在 ${name} 或默认浏览器中打开拉取请求链接'), true);
+  assert.equal(result.text.includes('在 ${fi(xi)} 内或默认浏览器中打开拉取请求链接'), true);
+  assert.equal(result.text.includes('这台电脑上没有 '), true);
+  assert.equal(result.text.includes('fi(xi)'), true);
+  assert.equal(result.text.includes('打开 Origin 设置'), true);
+  assert.equal(result.text.includes('children:["打开",icon]'), true);
+  assert.equal(result.text.includes('children:"窄"'), true);
+  assert.equal(result.text.includes('?"窗口颜色":"颜色"'), true);
+  assert.equal(result.text.includes('placeholder:"拉取请求..."'), true);
+  assert.equal(result.text.includes('?"Results":"拉取请求"'), true);
+  assert.equal(rewrite(result.text, dictionary).text, result.text);
+});
+
 test('computer permission constants change only beside the complete component signature', () => {
   const block = 'a="Enable Computer Use",b="Allow Cursor to use your computer.",c="Cursor Computer Use is not available in this build",d="Back to Cursor",e="Computer Use is ready",f="Allow",g="Allowing\\u2026",h="Ready",items=[{kind:"accessibility",label:"Access app interfaces"}]';
   const dict = { 'Enable Computer Use': '启用计算机操作', 'Allow Cursor to use your computer.': '允许 Cursor 操作你的计算机。', 'Cursor Computer Use is not available in this build': '此版本不支持 Cursor 计算机操作', 'Back to Cursor': '返回 Cursor', 'Computer Use is ready': '计算机操作已就绪', Allow: '允许', 'Allowing…': '正在允许…', Ready: '就绪' };

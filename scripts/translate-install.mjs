@@ -37,7 +37,7 @@ const BUNDLES = [
 const UI_FIELDS = [
   'label', 'description', 'placeholder', 'accessibleLabel', 'ariaLabel', 'tooltip',
   'subtitle', 'buttonLabel', 'emptyLabel', 'emptyText', 'heading',
-  'confirmText', 'title', 'children'
+  'confirmText', 'title', 'children', 'playAriaLabel', 'stopAriaLabel'
 ];
 
 const FIELD_RE = new RegExp(
@@ -231,7 +231,17 @@ const BARE_LABELS = [
   'Show Sidebar',
   'No Repo',
   'Remote Machine',
-  'All Remote Machines'
+  'All Remote Machines',
+  'Status Chimes',
+  'Task Models',
+  'Explore Subagent Model',
+  'Coordinator effort',
+  'Agent Voice',
+  'Auto-detect',
+  'System Default',
+  'Default Browser',
+  'Window Colors',
+  'Colors'
 ];
 
 /** Fragments inside template literals. The translation is the dictionary value. */
@@ -290,7 +300,16 @@ const PHRASES = [
   'case $t.AgentFiles:return"Files"',
   'case $t.Plan:return"Plan"',
   'case $t.EnvironmentSetup:return"Environment"',
-  '{value:"source",label:"Source",icon:"arrow-bracket-to-right"}'
+  '{value:"source",label:"Source",icon:"arrow-bracket-to-right"}',
+  ' submits chat, Enter inserts a newline, and primary actions move to ',
+  'Allow agent to switch to modes like Plan or Debug without asking. When off,',
+  ' asks first, but skips if unanswered within 15 seconds.',
+  'Open pull request links inside ',
+  ' or in the default browser',
+  ' or the default browser',
+  ' periodically removes old worktrees to free disk space. Tune how aggressively cleanup runs.',
+  ' periodically removes old worktrees to free disk space',
+  '[{value:"low",label:"Low"},{value:"medium",label:"Medium"},{value:"high",label:"High"}]'
 ];
 
 /**
@@ -393,6 +412,19 @@ export function rewrite(source, dict) {
     text = text.split(from).join(`"${translated}"`);
   }
 
+  text = text.replace(
+    /\{"aria-label":"Open Origin Settings",onClick:([A-Za-z_$][\w$]*),variant:"outline",children:\["Open",([A-Za-z_$][\w$]*)\]\}/g,
+    (full, click, icon) => {
+      const aria = dict['Open Origin Settings'];
+      const open = dict.Open;
+      if (typeof aria !== 'string' || typeof open !== 'string') return full;
+      count += 2;
+      hits.set('Open Origin Settings', (hits.get('Open Origin Settings') || 0) + 1);
+      hits.set('Open', (hits.get('Open') || 0) + 1);
+      return `{"aria-label":"${aria}",onClick:${click},variant:"outline",children:["${open}",${icon}]}`;
+    }
+  );
+
   text = text.replace(/"aria-label"\s*:\s*"((?:\\.|[^"\\])*)"/g, (full, raw) => {
     const translated = translateLiteral(raw, dict, hits);
     if (translated === null) return full;
@@ -461,6 +493,79 @@ export function rewrite(source, dict) {
     hits.set(english, (hits.get(english) || 0) + n);
     text = text.split(english).join(translated);
   }
+
+  // Cursor 3.32 keeps the same display copy, but minifies the product name
+  // into the middle of the sentence. {product} in the dictionary is that
+  // expression. A bare quoted "Pull Requests" stays English.
+  const PRODUCT_EXPR = String.raw`[A-Za-z_$][\w$]*(?:\([^)]*\))?`;
+  const applyProduct = (english, pattern, wrap) => {
+    const translated = dict[english];
+    if (typeof translated !== 'string' || !translated.includes('{product}')) return;
+    text = text.replace(pattern, (full, expr) => {
+      const next = translated.replaceAll('{product}', wrap ? '${' + expr + '}' : expr);
+      if (next === full) return full;
+      count++;
+      hits.set(english, (hits.get(english) || 0) + 1);
+      return next;
+    });
+  };
+  applyProduct(
+    '["No ",{product},"-managed worktrees on this machine."]',
+    new RegExp(String.raw`\["No ",(${PRODUCT_EXPR}),"-managed worktrees on this machine\."\]`, 'g'),
+    false
+  );
+  applyProduct(
+    '["Maximum number of ",{product},"-managed worktrees to retain across all workspaces. Older worktrees are removed first."]',
+    new RegExp(String.raw`\["Maximum number of ",(${PRODUCT_EXPR}),"-managed worktrees to retain across all workspaces\. Older worktrees are removed first\."\]`, 'g'),
+    false
+  );
+  applyProduct(
+    '["Maximum total size in GB across all ",{product},"-managed worktrees. Set to 0 to disable the size limit."]',
+    new RegExp(String.raw`\["Maximum total size in GB across all ",(${PRODUCT_EXPR}),"-managed worktrees\. Set to 0 to disable the size limit\."\]`, 'g'),
+    false
+  );
+  applyProduct(
+    'Maximum retained {product}-managed worktrees',
+    new RegExp(String.raw`Maximum retained \$\{(${PRODUCT_EXPR})\}-managed worktrees`, 'g'),
+    true
+  );
+  applyProduct(
+    'Maximum number of {product}-managed worktrees to keep across all workspaces. Older worktrees are removed first.',
+    new RegExp(String.raw`Maximum number of \$\{(${PRODUCT_EXPR})\}-managed worktrees to keep across all workspaces\. Older worktrees are removed first\.`, 'g'),
+    true
+  );
+  applyProduct(
+    'Maximum total size in GB for the {product} worktrees directory across all workspaces. Set to 0 to disable this limit.',
+    new RegExp(String.raw`Maximum total size in GB for the \$\{(${PRODUCT_EXPR})\} worktrees directory across all workspaces\. Set to 0 to disable this limit\.`, 'g'),
+    true
+  );
+  applyProduct(
+    '{product}-Managed Worktrees',
+    new RegExp(String.raw`\$\{(${PRODUCT_EXPR})\}-Managed Worktrees`, 'g'),
+    true
+  );
+  applyProduct(
+    'Inside {product}',
+    new RegExp(String.raw`Inside \$\{(${PRODUCT_EXPR})\}`, 'g'),
+    true
+  );
+  text = text.replace(
+    /(?<![\w$])([A-Za-z_$][\w$]*)="Pull Requests",([A-Za-z_$][\w$]*)=([A-Za-z_$][\w$]*)\.Root,([A-Za-z_$][\w$]*)="Pull Requests",([A-Za-z_$][\w$]*)="pull-request-preferences"/g,
+    (full, heading, root, rootType, accessible, id) => {
+      const translated = dict['Pull Requests'];
+      if (typeof translated !== 'string' || translated === 'Pull Requests') return full;
+      count += 2;
+      hits.set('Pull Requests', (hits.get('Pull Requests') || 0) + 2);
+      return `${heading}="${translated}",${root}=${rootType}.Root,${accessible}="${translated}",${id}="pull-request-preferences"`;
+    }
+  );
+  text = text.replace(/\?"Results":"Pull Requests"/g, (full) => {
+    const translated = dict['Pull Requests'];
+    if (typeof translated !== 'string' || translated === 'Pull Requests') return full;
+    count++;
+    hits.set('Pull Requests', (hits.get('Pull Requests') || 0) + 1);
+    return `?"Results":"${translated}"`;
+  });
 
   const sourceFilter = dict[SOURCE_FILTER_KEY];
   if (typeof sourceFilter === 'string' && sourceFilter !== SOURCE_FILTER_KEY && sourceFilter.includes('",label:"')) {
