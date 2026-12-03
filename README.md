@@ -60,8 +60,9 @@ node bin/cli.mjs preview --locale=zh-tw
 1. 卸载其他语言包，避免与官方 VS Code 语言包冲突。
 2. 在扩展中搜索 **Cursor Language Pack** 或 **汉化**，也可从 [GitHub Releases](https://github.com/polang233/cursor-language-pack/releases) 下载 VSIX，通过 **Extensions: Install from VSIX…** 安装。
 3. 命令面板运行 **Language Pack: Select Display Language**，选简体、繁体或日语，完全退出 Cursor 后重新打开。
+4. 命令面板运行 **Language Pack: 应用界面翻译**，确认后 Cursor 会退出。本机已安装的 Node.js 会在退出后翻译程序文件并重新打开 Cursor，不用填写安装目录。
 
-扩展 id 保持 `polang233.cursor-language-pack`。也可用设置 `cursorLanguagePack.language` 选择 `auto`、`zh-cn`、`zh-tw`、`ja` 或 `en`，切换后重启。仅安装扩展时，部分写死在程序里的英文需要命令行安装才能翻译。
+扩展 id 保持 `polang233.cursor-language-pack`。也可用设置 `cursorLanguagePack.language` 选择 `auto`、`zh-cn`、`zh-tw`、`ja` 或 `en`，切换后重启。需要 Node.js 18 或更高版本。没有 Node.js 时，仍可使用下面的命令行。
 
 当前译文对应 Cursor **3.30.14**。新增或未覆盖的文案会显示英文。Cursor 和 MCP 等名称保留英文。
 

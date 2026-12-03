@@ -22,14 +22,18 @@
  *                                         confirm, preserving comments and formatting
  *   - reads  the manifests of installed extensions, to spot a conflicting pack
  *   - stores two "do not ask again" flags in this extension's own global state
+ *   - starts scripts/apply-when-ready.mjs after you confirm, then quits Cursor.
+ *     That helper waits until Cursor has exited, rewrites the interface files and
+ *     reopens Cursor. It does not run while this window is still open.
  *
- * No network access, no telemetry, no other files, no changes to your settings.
+ * No network access and no telemetry.
  */
 'use strict';
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { spawn, spawnSync } = require('child_process');
 const vscode = require('vscode');
 
 const SECTION = 'cursorLanguagePack';
@@ -259,9 +263,86 @@ async function maybeOfferLanguage(context) {
   else if (choice === never) await context.globalState.update(DISMISS_LANGUAGE_PROMPT, true);
 }
 
+function findNode() {
+  const command = process.platform === 'win32' ? 'where.exe' : 'which';
+  const result = spawnSync(command, ['node'], { encoding: 'utf8', windowsHide: true });
+  if (result.status !== 0 || !result.stdout) return null;
+  for (const line of result.stdout.split(/\r?\n/)) {
+    const candidate = line.trim();
+    if (candidate && fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function applyScript(context) {
+  const bundled = path.join(context.extensionPath, 'patcher', 'scripts', 'apply-when-ready.mjs');
+  if (fs.existsSync(bundled)) return bundled;
+  const dev = path.resolve(__dirname, '..', '..', 'scripts', 'apply-when-ready.mjs');
+  return fs.existsSync(dev) ? dev : null;
+}
+
+function installRootFromAppRoot(appRoot) {
+  return path.resolve(appRoot, '..', '..');
+}
+
+function relaunchExecutable(installRoot) {
+  if (process.platform === 'win32') return path.join(installRoot, 'Cursor.exe');
+  if (process.platform === 'darwin') return path.join(installRoot, 'MacOS', 'Cursor');
+  return path.join(installRoot, 'cursor');
+}
+
+function chosenLocale(context) {
+  const configured = vscode.workspace.getConfiguration(SECTION).get('language', AUTO);
+  const current = readArgvLocale();
+  const locales = new Set(declaredLocales(context).map((item) => item.id));
+  if (configured !== AUTO && locales.has(configured)) return configured;
+  if (locales.has(current)) return current;
+  return 'zh-cn';
+}
+
+async function applyInterface(context) {
+  const script = applyScript(context);
+  if (!script) {
+    await vscode.window.showErrorMessage(t('Could not find the translation program inside this extension.'));
+    return;
+  }
+  const nodeBin = findNode();
+  if (!nodeBin) {
+    await vscode.window.showErrorMessage(t(
+      'Node.js 18 or newer is required. Install it, then run this command again. You do not need to type a path.'
+    ));
+    return;
+  }
+  const apply = t('Quit and apply');
+  const cancel = t('Cancel');
+  const choice = await vscode.window.showInformationMessage(
+    t('Cursor will quit. A helper will apply the interface translation and reopen Cursor. Program files cannot be changed while Cursor is running.'),
+    { modal: true },
+    apply,
+    cancel
+  );
+  if (choice !== apply) return;
+
+  const installRoot = installRootFromAppRoot(vscode.env.appRoot);
+  const relaunch = relaunchExecutable(installRoot);
+  const child = spawn(nodeBin, [
+    script,
+    `--dir=${installRoot}`,
+    `--locale=${chosenLocale(context)}`,
+    `--relaunch=${relaunch}`
+  ], { detached: true, stdio: 'ignore', windowsHide: true });
+  child.unref();
+
+  const commands = await vscode.commands.getCommands(true);
+  if (commands.includes('workbench.action.quit')) {
+    await vscode.commands.executeCommand('workbench.action.quit');
+  }
+}
+
 function activate(context) {
   context.subscriptions.push(
     vscode.commands.registerCommand(`${SECTION}.selectLanguage`, () => selectLanguage(context)),
+    vscode.commands.registerCommand(`${SECTION}.applyInterface`, () => applyInterface(context)),
     vscode.commands.registerCommand(`${SECTION}.openSettings`, () =>
       vscode.commands.executeCommand('workbench.action.openSettings', SECTION)),
     vscode.workspace.onDidChangeConfiguration(async (event) => {
@@ -284,4 +365,4 @@ module.exports = { activate, deactivate };
 
 // Exposed for scripts/test-extension.mjs. Editing argv.json is the only destructive
 // thing this extension does, so it is the one part that gets tested.
-module.exports.__test = { readLocale, writeLocale };
+module.exports.__test = { readLocale, writeLocale, installRootFromAppRoot, relaunchExecutable };

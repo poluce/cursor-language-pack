@@ -401,6 +401,11 @@ function writeRuntime(outDir, manifest, localeList) {
       category: 'Language Pack'
     },
     {
+      command: 'cursorLanguagePack.applyInterface',
+      title: '应用界面翻译',
+      category: 'Language Pack'
+    },
+    {
       command: 'cursorLanguagePack.openSettings',
       title: 'Open Language Pack Settings',
       category: 'Language Pack'
@@ -445,7 +450,31 @@ function writeRuntime(outDir, manifest, localeList) {
     bundles.push(locale.id);
   }
   if (bundles.length) manifest.l10n = './l10n';
+  bundlePatcher(outDir);
   return bundles;
+}
+
+function bundlePatcher(outDir) {
+  const root = path.join(outDir, 'patcher');
+  fs.mkdirSync(path.join(root, 'scripts', 'lib'), { recursive: true });
+  fs.cpSync(p('scripts', 'lib'), path.join(root, 'scripts', 'lib'), {
+    recursive: true,
+    filter: (source) => path.extname(source) !== '.tmp'
+  });
+  for (const name of ['apply-when-ready.mjs', 'translate-install.mjs']) {
+    fs.copyFileSync(p('scripts', name), path.join(root, 'scripts', name));
+  }
+  fs.copyFileSync(p('config.json'), path.join(root, 'config.json'));
+  for (const locale of fs.readdirSync(p('src', 'i18n'))) {
+    const from = p('src', 'i18n', locale);
+    if (!fs.statSync(from).isDirectory()) continue;
+    const dest = path.join(root, 'src', 'i18n', locale);
+    fs.mkdirSync(dest, { recursive: true });
+    for (const name of ['hardcoded.json', 'commerce.json']) {
+      const file = path.join(from, name);
+      if (fs.existsSync(file)) fs.copyFileSync(file, path.join(dest, name));
+    }
+  }
 }
 
 function writePackFiles(outDir, localeIds) {

@@ -30,7 +30,7 @@ Module._load = function (request, parent, isMain) {
 };
 
 const require = createRequire(import.meta.url);
-const { __test: { readLocale, writeLocale } } = require(p('src', 'extension', 'main.cjs'));
+const { __test: { readLocale, writeLocale, installRootFromAppRoot } } = require(p('src', 'extension', 'main.cjs'));
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cursor-lp-test-'));
 let failures = 0;
@@ -133,6 +133,13 @@ function parseable(text) {
     return false;
   }
 }
+
+log.step('install path');
+check(
+  'install root is the directory above resources/app',
+  installRootFromAppRoot(path.join('E:', 'CodeSoftware', 'cursor', 'resources', 'app')),
+  path.resolve(path.join('E:', 'CodeSoftware', 'cursor'))
+);
 
 fs.rmSync(tmp, { recursive: true, force: true });
 

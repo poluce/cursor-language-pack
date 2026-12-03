@@ -14,5 +14,10 @@
   "Do not ask again": "今後表示しない",
   "{0} also provides the workbench translations for a language this pack covers. Only one of them can win, and which one is not stable across restarts. Uninstall the other pack.": "{0} と翻訳が競合しています。再起動のたびに表示が変わる場合があります。他の言語パックをアンインストールしてください。",
   "Cursor Language Pack is installed ({0}), but the display language is still {1}.": "Cursor 言語パック（{0}）がインストールされています。現在の表示言語は {1} です。",
-  "Select language": "言語を選択"
+  "Select language": "言語を選択",
+  "Cursor will quit. A helper will apply the interface translation and reopen Cursor. Program files cannot be changed while Cursor is running.": "Cursor を終了します。終了後に翻訳を適用し、Cursor を開き直します。実行中はプログラムファイルを変更できません。",
+  "Quit and apply": "終了して適用",
+  "Cancel": "キャンセル",
+  "Node.js 18 or newer is required. Install it, then run this command again. You do not need to type a path.": "Node.js 18 以降が必要です。インストール後にもう一度実行してください。パスを入力する必要はありません。",
+  "Could not find the translation program inside this extension.": "拡張機能内に翻訳プログラムが見つかりません。"
 }
